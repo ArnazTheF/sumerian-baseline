@@ -179,7 +179,7 @@ def build(root: Path):
     ingest(bdtns_documents(raw / "bdtns"))
     for path in sorted((raw / "sumtablets").glob("*.csv")):
         ingest(sumtablets_documents(path))
-    # Пары без ID документов нельзя включать в тест по независимым объектам.
+    # Плоские файлы учитываем только как прежнюю экспозицию.
     ingest_mtaac_pairs(raw, ingest, db)
     db.commit()
     print("Grouping duplicate editions and manuscript/composite families", flush=True)
@@ -215,16 +215,7 @@ def ingest_mtaac_pairs(raw, ingest, db):
         tgt = target.read_text(encoding="utf-8").splitlines()
         if len(src) != len(tgt):
             raise ValueError(f"MTAAC unaligned: {path}: {len(src)} != {len(tgt)}")
-        relative = str(path.relative_to(base))
-        # ID табличек отсутствуют; группируем по имени файла.
-        record = {"uid": "mtaac_pairs:" + relative, "source": "mtaac_pairs", "text_id": relative,
-                  "aliases": [], "title": relative, "metadata": {}, "language": "sux",
-                  "licence": "MIT-repository; underlying-CDLI-terms", "lines": [], "transliteration": "",
-                  "raw_file": str(path), "quality_flags": ["document_identity_unavailable"],
-                  "segments": [{"id": str(i+1), "src": s, "tgt": t, "line_ids": [],
-                                "alignment": "published_parallel_file", "original_split": path.stem}
-                               for i, (s, t) in enumerate(zip(src, tgt)) if s.strip() and t.strip()]}
-        ingest([record])
+        # Эталонные пары восстанавливаются из исходного ATF выше.
         db.executemany("INSERT OR IGNORE INTO exposure VALUES(?,?)",
                        ((digest(loose_fingerprint(s)), "mtaac_published") for s in src if ws(s)))
 

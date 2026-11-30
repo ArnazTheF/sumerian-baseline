@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from .model_storage import WEIGHTS_ROOT
 
 
 class Config(dict):
@@ -58,6 +59,7 @@ def load_config(path: str | Path, overrides: list[str] | None = None) -> Config:
         raise ValueError("task должен быть одним из: mt, translit, ocr")
     raw.setdefault("seed", 42)
     raw["paths"].setdefault("output_dir", f"runs/{raw['run_name']}")
+    raw["paths"].setdefault("weights_dir", str(WEIGHTS_ROOT / "trained" / raw["run_name"]))
     return _deep_to_config(raw)
 
 

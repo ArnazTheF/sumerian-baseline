@@ -1,0 +1,58 @@
+task: mt
+run_name: translation_native_plus10
+seed: 42
+paths:
+  data_dir: data/collection/ready/mt_small_balanced
+  output_dir: legacy/training/translation_native_plus10
+  results_dir: runs/batch8_plus10
+model:
+  name: praeclarum/cuneiform
+  revision: 02d6e0940c949f88c70ac3e49dbbf072cf645b92
+  local_files_only: true
+  prefix: 'translate Sumerian to English: '
+  max_source_length: 512
+  max_target_length: 256
+train:
+  epochs: 15
+  batch_size: 8
+  grad_accum: 2
+  lr: 1.0e-06
+  weight_decay: 0.01
+  warmup_ratio: 0.03
+  optim: adafactor
+  require_full_parameters: true
+  precision: fp32
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+  pad_to_multiple_of: 64
+  eval_strategy: epoch
+  metric_for_best: majority_6_of_11
+  predict_with_generate: true
+  raw_validation_references: true
+  match_generation_to_baseline: true
+  save_validation_predictions: true
+  save_total_limit: 1
+  logging_steps: 10
+  num_workers: 0
+  report_to: none
+  disable_tqdm: true
+  torch_empty_cache_steps: 1
+  mps_memory_fraction: 0.75
+  unique_sampling: true
+  evaluate_at_end: false
+  empty_cache_during_eval: true
+  resume_from_checkpoint: legacy/training/translation_native_plus3/checkpoints/checkpoint-1695
+  logging_strategy: epoch
+generation:
+  num_beams: 4
+  train_eval_beams: 4
+  max_new_tokens: 256
+  batch_size: 4
+  length_penalty: 0.6
+  no_repeat_ngram_size: 3
+control:
+  test_policy: separate_final_report
+  initial_epochs: 5
+  additional_epochs: 10
+  record_epoch_results: true

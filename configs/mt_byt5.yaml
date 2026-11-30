@@ -36,7 +36,7 @@ train:
   eval_strategy: epoch              
   eval_steps: 500
   early_stopping_patience: 3
-  metric_for_best: chrf             
+  metric_for_best: majority_6_of_11
   max_valid_during_train: 400
   logging_steps: 50
   num_workers: 2

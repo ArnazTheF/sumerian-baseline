@@ -1,0 +1,23 @@
+{
+  "root": "legacy/training/test_and_extra10",
+  "config": "configs/mac/translation_plus10.yaml",
+  "initial_model": "legacy/training/translation_native_plus3",
+  "continuation_model": "legacy/training/translation_native_plus10",
+  "test_file": "data/collection/ready/mt_source_holdout/test.jsonl",
+  "test_sha256": "9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20",
+  "generation": {
+    "num_beams": 4,
+    "max_new_tokens": 256,
+    "length_penalty": 0.6,
+    "no_repeat_ngram_size": 3
+  },
+  "results": "runs/test_after15",
+  "training_test_separation": true,
+  "initial_label": "trained_5_epochs_last",
+  "initial_checkpoint": "legacy/training/translation_native_plus3/checkpoints/checkpoint-1695",
+  "training_stage": "additional_10_epochs",
+  "target_global_step": 5085,
+  "target_epochs": 15,
+  "last_label": "trained_15_epochs_last",
+  "best_label": "trained_up_to_15_epochs_best_val"
+}

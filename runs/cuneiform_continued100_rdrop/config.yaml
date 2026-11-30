@@ -1,0 +1,79 @@
+task: mt
+run_name: cuneiform_continued100_rdrop
+seed: 42
+paths:
+  data_dir: data/collection/ready/mt_curated
+  output_dir: runs/cuneiform_continued100_rdrop
+  weights_dir: weights/trained/cuneiform_continued100_rdrop
+  results_dir: runs/cuneiform_continued100_rdrop
+model:
+  name: /Users/semar/Desktop/AIRI/sumerian-baseline/weights/trained/cuneiform_continued20/checkpoints/checkpoint-2413
+  source_name: praeclarum/cuneiform
+  local_files_only: true
+  prefix: 'translate Sumerian to English: '
+  max_source_length: 512
+  max_target_length: 256
+train:
+  epochs: 100
+  batch_size: 8
+  grad_accum: 1
+  lr: 5.0e-06
+  weight_decay: 0.01
+  warmup_ratio: 0.01
+  scheduler: cosine_with_restarts
+  optim: adafactor
+  require_full_parameters: true
+  precision: fp32
+  gradient_checkpointing: true
+  gradient_checkpointing_kwargs:
+    use_reentrant: false
+  pad_to_multiple_of: 8
+  eval_strategy: epoch
+  metric_for_best: majority_6_of_11
+  predict_with_generate: true
+  raw_validation_references: true
+  match_generation_to_baseline: true
+  save_validation_predictions: true
+  eval_accumulation_steps: 1
+  save_total_limit: 3
+  early_stopping_patience: 0
+  logging_strategy: epoch
+  logging_steps: 10
+  num_workers: 0
+  report_to: none
+  disable_tqdm: true
+  torch_empty_cache_steps: 1
+  mps_memory_fraction: 0.9
+  unique_sampling: true
+  evaluate_at_end: false
+  empty_cache_during_eval: true
+  require_gpu_validation: true
+  max_validation_seconds: 1800
+  length_grouping: true
+  evaluate_before_training: true
+  scheduler_kwargs:
+    num_cycles: 10
+  label_smoothing: 0.05
+  loss:
+    name: sequence_rdrop
+    rdrop_alpha: 0.5
+  select_against_initial: true
+generation:
+  num_beams: 1
+  train_eval_beams: 1
+  max_new_tokens: 256
+  batch_size: 8
+  length_penalty: 1.0
+  no_repeat_ngram_size: 0
+  cache_implementation: static
+  disable_compile: true
+control:
+  test_policy: not_used_for_tuning_no_automatic_test
+  record_epoch_results: true
+  initialization: weights_only_new_optimizer_and_schedule
+  parent_run: runs/cuneiform_continued20
+  parent_checkpoint: /Users/semar/Desktop/AIRI/sumerian-baseline/weights/trained/cuneiform_continued20/checkpoints/checkpoint-2413
+  parent_epoch: 19
+  additional_epochs: 100
+  parent_cumulative_epoch: 24
+  loss_reference: https://arxiv.org/abs/2106.14448

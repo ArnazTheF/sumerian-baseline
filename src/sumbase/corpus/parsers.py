@@ -39,6 +39,7 @@ def atf_documents(path: Path, source: str, licence: str, metadata=None):
     surface = ""
     column = ""
     current = None
+    section = 0
     occurrence = Counter()
 
     def finish():
@@ -69,11 +70,14 @@ def atf_documents(path: Path, source: str, licence: str, metadata=None):
                 language = ""
                 surface = column = ""
                 current = None
+                section = 0
                 continue
             if record is None:
                 continue
             if line.startswith("#atf: lang "):
                 language = line.split()[2]
+                current = None
+                section += 1
             elif line.startswith("#tr.en:") and current is not None:
                 text = line.partition(":")[2].strip()
                 if text:
@@ -87,16 +91,22 @@ def atf_documents(path: Path, source: str, licence: str, metadata=None):
                 surface = line[1:]
                 column = ""
                 current = None
+            elif line.startswith((">>", "$")):
+                current = None
+                if line.startswith("$"):
+                    section += 1
             else:
                 m = re.match(r"(\S+)\.\s+(.+)", line)
                 if m and language.startswith("sux"):
                     label, text = m.groups()
-                    # Смену языка внутри строки разбираем по токенам.
-                    if re.search(r"%\s*(?:akk|hit|elx|arc|uga)", text):
+                    # Строки со сменой языка исключаем.
+                    if re.search(r"%\s*(?:a|akk(?:-x-[\w-]+)?|sb|na|nb|oa|ob|ma|mb|eakk|hit|elx|arc|uga)\b", text):
                         current = None
+                        section += 1
                         continue
                     current = {"id": f"{surface}/{column}/{label}", "label": label,
-                               "surface": surface, "column": column, "text": text, "language": language}
+                               "surface": surface, "column": column, "section": section,
+                               "text": text, "language": language}
                     record["lines"].append(current)
                 elif m:
                     current = None
@@ -245,8 +255,9 @@ def oracc_html_segments(content: bytes, lines: list[dict]) -> list[dict]:
                     continue
                 # Сноски и подписи не входят в перевод.
                 copy = html.fromstring(html.tostring(cell))
-                for junk in copy.xpath('.//*[contains(concat(" ",normalize-space(@class)," ")," xtr-label ") or contains(concat(" ",normalize-space(@class)," ")," note ") or self::script]'):
-                    junk.drop_tree()
+                for junk in copy.xpath('.//*[contains(concat(" ",normalize-space(@class)," ")," xtr-label ") or contains(concat(" ",normalize-space(@class)," ")," note ") or contains(concat(" ",normalize-space(@class)," ")," notelink ") or contains(@onmouseover,"showNote") or self::script]'):
+                    if junk.getparent() is not None:
+                        junk.drop_tree()
                 target = ws(copy.text_content())
                 if target:
                     result.append({"id": cid, "line_ids": covered,

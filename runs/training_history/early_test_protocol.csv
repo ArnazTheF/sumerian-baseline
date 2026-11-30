@@ -1,0 +1,12 @@
+parameter,value
+total,392
+inputs_truncated,17
+max_source_tokens,512
+max_generated_tokens,256
+targets_longer_than_generation_budget,15
+references_truncated,False
+num_beams,4
+max_new_tokens,256
+length_penalty,0.6
+no_repeat_ngram_size,3
+test_sha256,9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20

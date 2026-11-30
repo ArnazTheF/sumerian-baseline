@@ -12,6 +12,7 @@ from torch.utils.data import Dataset
 from .charset import CharTokenizer, canon
 from .config import Config, save_config
 from .metrics import cer
+from .model_storage import MODEL_CACHE, BestCheckpointTrainerMixin, training_weights, link_best_model
 from .utils import (apply_vram_cap, device_summary, get_logger, peak_vram_gb, pick_device, read_jsonl, resolve_precision,
                     set_seed, write_json)
 
@@ -93,7 +94,7 @@ def build_ocr_model(cfg: Config, tok: CharTokenizer, encoder=None):
     elif m.encoder == TINY_RANDOM_ENCODER:
         encoder = SwinModel(SwinConfig(embed_dim=24, depths=[1, 1, 1, 1], num_heads=[1, 2, 3, 3], window_size=7))
     else:
-        encoder = AutoModel.from_pretrained(m.encoder)
+        encoder = AutoModel.from_pretrained(m.encoder, cache_dir=MODEL_CACHE)
     d = int(m.get("decoder_dim", 384))
     dec_conf = TrOCRConfig(
         vocab_size=len(tok), d_model=d, decoder_layers=int(m.get("decoder_layers", 4)),
@@ -175,7 +176,7 @@ def train_ocr(cfg: Config, run_test: bool = True) -> dict:
     tr, gen = cfg.train, cfg.generation
     strategy = tr.get("eval_strategy", "epoch")
     args = Seq2SeqTrainingArguments(
-        output_dir=str(run_dir / "checkpoints"),
+        output_dir=str(training_weights(cfg) / "checkpoints"),
         per_device_train_batch_size=int(tr.batch_size),
         per_device_eval_batch_size=int(gen.get("batch_size", tr.batch_size)),
         gradient_accumulation_steps=int(tr.get("grad_accum", 1)),
@@ -183,10 +184,10 @@ def train_ocr(cfg: Config, run_test: bool = True) -> dict:
         num_train_epochs=float(tr.epochs), max_steps=int(tr.get("max_steps", -1)),
         warmup_ratio=float(tr.get("warmup_ratio", 0.0)), lr_scheduler_type=tr.get("scheduler", "cosine"),
         logging_steps=int(tr.get("logging_steps", 50)),
-        eval_strategy=strategy, save_strategy=strategy,
+        eval_strategy=strategy, save_strategy="best",
         eval_steps=int(tr.get("eval_steps", 500)) if strategy == "steps" else None,
         save_steps=int(tr.get("eval_steps", 500)) if strategy == "steps" else None,
-        save_total_limit=int(tr.get("save_total_limit", 2)),
+        save_total_limit=1,
         load_best_model_at_end=True, metric_for_best_model="cer", greater_is_better=False,
         predict_with_generate=True, generation_max_length=int(cfg.model.max_target_length) + 2,
         generation_num_beams=int(gen.get("train_eval_beams", 1)),
@@ -207,14 +208,22 @@ def train_ocr(cfg: Config, run_test: bool = True) -> dict:
     callbacks = []
     if tr.get("early_stopping_patience"):
         callbacks.append(EarlyStoppingCallback(early_stopping_patience=int(tr.early_stopping_patience)))
-    trainer = Seq2SeqTrainer(
+    class OCRTrainer(BestCheckpointTrainerMixin, Seq2SeqTrainer):
+        pass
+
+    trainer = OCRTrainer(
         model=model, args=args, data_collator=collate, compute_metrics=compute_metrics, callbacks=callbacks,
         train_dataset=OCRDataset(train_rows, tok, cfg, train=True),
         eval_dataset=OCRDataset(valid_rows, tok, cfg, train=False),
     )
     t0 = time.time()
     result = trainer.train()
-    trainer.save_model(str(run_dir / "model"))
+    if trainer.state.best_model_checkpoint:
+        link_best_model(run_dir, trainer.state.best_model_checkpoint)
+    else:
+        final_dir = training_weights(cfg) / "model"
+        trainer.save_model(str(final_dir))
+        link_best_model(run_dir, final_dir)
     tok.save(run_dir / "model")
     summary = {
         "train_minutes": round((time.time() - t0) / 60, 1),

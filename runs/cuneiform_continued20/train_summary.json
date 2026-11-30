@@ -1,0 +1,38 @@
+{
+  "train_minutes": 76.9,
+  "train_loss": 2.5182,
+  "initial_global_step": 0,
+  "optimizer_steps_completed": 2540,
+  "best_metric": 7.0,
+  "best_metrics": {
+    "bleu": 19.04,
+    "chrf": 34.43,
+    "cer": 63.15,
+    "wer": 76.91,
+    "loss": 2.852503776550293,
+    "exact_match": 3.27,
+    "token_precision_micro": 45.51,
+    "token_recall_micro": 43.11,
+    "token_f1_macro_types": 15.89,
+    "token_f1_macro_examples": 49.74,
+    "aligned_token_accuracy": 32.12
+  },
+  "best_checkpoint": "weights/trained/cuneiform_continued20/checkpoints/checkpoint-2413",
+  "checkpoint_policy": "majority_6_of_11",
+  "peak_vram_gb_train": 4.92,
+  "train_examples": {
+    "kept": 1009,
+    "dropped_long": 0,
+    "truncated": 0
+  },
+  "device": {
+    "torch": "2.7.1",
+    "cuda_available": false,
+    "mps_available": true,
+    "device_used": "mps"
+  },
+  "parameters": {
+    "total": 222903552,
+    "trainable": 222903552
+  }
+}

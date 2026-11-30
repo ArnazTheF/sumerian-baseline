@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .config import Config
 from .metrics import text_metrics
+from .model_storage import MODEL_CACHE
 from .seq2seq import generate_texts, write_predictions
 from .utils import get_logger, read_jsonl, write_json
 
@@ -49,7 +50,8 @@ def zeroshot(cfg: Config, split: str = "test") -> dict:
     prefix = bl.get("zeroshot_prefix", "translate Sumerian to English: ")
     out_dir = Path(cfg.paths.output_dir) / "baseline_zeroshot"
     rows = read_jsonl(Path(cfg.paths.data_dir) / f"{split}.jsonl")
-    tok, model = AutoTokenizer.from_pretrained(name), AutoModelForSeq2SeqLM.from_pretrained(name)
+    tok = AutoTokenizer.from_pretrained(name, cache_dir=MODEL_CACHE)
+    model = AutoModelForSeq2SeqLM.from_pretrained(name, cache_dir=MODEL_CACHE)
     gen = cfg.generation
     preds = generate_texts(model, tok, [r["src"] for r in rows], prefix=prefix,
                            batch_size=int(gen.get("batch_size", 32)), num_beams=int(gen.get("num_beams", 4)),

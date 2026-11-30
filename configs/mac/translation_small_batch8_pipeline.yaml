@@ -1,0 +1,42 @@
+balance_config: configs/mac/translation_small_batch8.yaml
+root: legacy/training/translation_small_batch8_pipeline
+native_data: data/collection/ready/mt_small_balanced
+learning_rates:
+- 1.0e-06
+- 5.0e-06
+- 2.0e-05
+pilot_steps: 250
+pilot_eval_steps: 125
+final_epochs: 2
+final_eval_steps: 250
+generation_grid:
+- name: beam4
+  num_beams: 4
+  max_new_tokens: 256
+  length_penalty: 1.0
+  no_repeat_ngram_size: 0
+- name: greedy
+  num_beams: 1
+  max_new_tokens: 256
+  length_penalty: 1.0
+  no_repeat_ngram_size: 0
+- name: beam4_no_loops
+  num_beams: 4
+  max_new_tokens: 256
+  length_penalty: 0.6
+  no_repeat_ngram_size: 3
+- name: greedy_no_loops
+  num_beams: 1
+  max_new_tokens: 256
+  length_penalty: 1.0
+  no_repeat_ngram_size: 3
+- name: beam4_short
+  num_beams: 4
+  max_new_tokens: 128
+  length_penalty: 0.6
+  no_repeat_ngram_size: 3
+initial_worker: native
+prepare_native: false
+native_output_root: legacy/training/small_batch8_search
+tuning_results: runs/batch8_tuning
+final_results: runs/batch8_finetuning

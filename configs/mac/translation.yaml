@@ -1,0 +1,48 @@
+task: mt
+run_name: translation_finetuning_mac
+seed: 42
+paths:
+  data_dir: legacy/training/translation_2026-11-20/prepared
+  output_dir: legacy/training/translation_2026-11-20
+data:
+  source_dir: data/collection/ready/mt
+model:
+  name: praeclarum/cuneiform
+  revision: 02d6e0940c949f88c70ac3e49dbbf072cf645b92
+  local_files_only: true
+  prefix: "translate Sumerian to English: "
+  max_source_length: 512
+  max_target_length: 256
+train:
+  epochs: 2
+  batch_size: 1
+  grad_accum: 16
+  lr: 1.0e-4
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  label_smoothing: 0.0
+  optim: adamw_torch
+  lora:
+    rank: 8
+    alpha: 16
+    dropout: 0.05
+    target_modules: [q, v]
+  precision: fp32
+  gradient_checkpointing: true
+  eval_strategy: steps
+  eval_steps: 100
+  early_stopping_patience: 4
+  metric_for_best: majority_6_of_11
+  predict_with_generate: false
+  max_valid_during_train: 256
+  save_total_limit: 1
+  logging_steps: 10
+  num_workers: 0
+  report_to: none
+  disable_tqdm: true
+  mps_memory_fraction: 0.45
+  torch_empty_cache_steps: 1
+generation:
+  num_beams: 4
+  max_new_tokens: 256
+  batch_size: 1

@@ -11,6 +11,7 @@ from .charset import glyph_cer_tokens
 from .config import Config
 from .metrics import cer, text_metrics
 from .normalize import clean_ws
+from .model_storage import MODEL_CACHE
 from .seq2seq import write_predictions
 from .utils import get_logger, peak_vram_gb, pick_device, read_jsonl, write_json
 
@@ -57,9 +58,9 @@ def zeroshot_translit(cfg: Config, split: str = "test") -> dict:
 
     d = DEFAULTS["translit"]
     name = _bl(cfg, "model", d["model"])
-    enc_tok = AutoTokenizer.from_pretrained(_bl(cfg, "encoder_tokenizer", d["encoder_tokenizer"]))
-    dec_tok = AutoTokenizer.from_pretrained(_bl(cfg, "decoder_tokenizer", d["decoder_tokenizer"]))
-    model = EncoderDecoderModel.from_pretrained(name)
+    enc_tok = AutoTokenizer.from_pretrained(_bl(cfg, "encoder_tokenizer", d["encoder_tokenizer"]), cache_dir=MODEL_CACHE)
+    dec_tok = AutoTokenizer.from_pretrained(_bl(cfg, "decoder_tokenizer", d["decoder_tokenizer"]), cache_dir=MODEL_CACHE)
+    model = EncoderDecoderModel.from_pretrained(name, cache_dir=MODEL_CACHE)
     rows = read_jsonl(Path(cfg.paths.data_dir) / f"{split}.jsonl")
     preds = _run_text(model, enc_tok, dec_tok, [to_glyph_input(r["src"]) for r in rows], cfg)
     return _finish_text(cfg, rows, preds, f"zeroshot:{name}", split)
@@ -117,8 +118,8 @@ def zeroshot_ocr(cfg: Config, split: str = "test") -> dict:
 
     d = DEFAULTS["ocr"]
     name = _bl(cfg, "model", d["model"])
-    tok = AutoTokenizer.from_pretrained(_bl(cfg, "decoder_tokenizer", d["decoder_tokenizer"]))
-    model = VisionEncoderDecoderModel.from_pretrained(name)
+    tok = AutoTokenizer.from_pretrained(_bl(cfg, "decoder_tokenizer", d["decoder_tokenizer"]), cache_dir=MODEL_CACHE)
+    model = VisionEncoderDecoderModel.from_pretrained(name, cache_dir=MODEL_CACHE)
     device = pick_device()
     model.to(device).eval()
     size = int(_bl(cfg, "image_size", model.config.encoder.image_size))

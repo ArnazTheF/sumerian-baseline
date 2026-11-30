@@ -31,7 +31,7 @@ train:
   max_vram_gb: 12          
   eval_strategy: epoch
   early_stopping_patience: 3
-  metric_for_best: chrf
+  metric_for_best: majority_6_of_11
   max_valid_during_train: 300
   logging_steps: 50
   num_workers: 2

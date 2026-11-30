@@ -1,0 +1,5 @@
+run,epochs_completed,selected_epoch,cumulative_epoch_at_checkpoint,test_sha256,n,bleu,chrf,token_f1_macro_examples,token_f1_macro_types,cer,wer,exact_match,accuracy,token_precision_micro,token_recall_micro,token_f1_micro,aligned_token_accuracy
+original_cuneiform,0,0,0,9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20,392,9.97,27.86,41.32,4.43,75.33,95.05,0.0,0.0,36.11,37.77,36.92,21.15
+cuneiform_reviewed_balanced,8,5,5,9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20,392,11.47,28.63,43.5,5.48,71.67,91.27,0.0,0.0,37.86,38.35,38.1,22.87
+cuneiform_continued20,20,19,24,9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20,392,11.41,29.3,44.39,5.43,69.67,89.1,0.0,0.0,38.9,39.1,39.0,23.42
+cuneiform_continued100_rdrop,100,88,112,9c51809f98c9e725f20db9e0dd39d183e4d0586f2b7d37799e239c382c675f20,392,8.99,28.04,42.23,4.68,70.23,87.28,0.0,0.0,37.52,36.15,36.82,22.27
