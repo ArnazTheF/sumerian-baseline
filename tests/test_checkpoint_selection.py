@@ -5,7 +5,7 @@ from sumbase.checkpoint_selection import DIRECTIONS, MajoritySelection
 
 class MajoritySelectionTests(unittest.TestCase):
     def setUp(self):
-        self.metrics = {"eval_" + key: 50. for key in DIRECTIONS}
+        self.metrics = {"eval_" + key: 50.0 for key in DIRECTIONS}
         self.selection = MajoritySelection()
         self.assertTrue(self.selection.consider(self.metrics)["accepted"])
 
@@ -26,8 +26,14 @@ class MajoritySelectionTests(unittest.TestCase):
         self.assertTrue(self.selection.consider(self.changed(keys[:6]))["accepted"])
 
     def test_f_metrics_can_win_despite_chrf_regression(self):
-        winners = ["bleu", "token_precision_micro", "token_recall_micro",
-                   "token_f1_macro_types", "token_f1_macro_examples", "aligned_token_accuracy"]
+        winners = [
+            "bleu",
+            "token_precision_micro",
+            "token_recall_micro",
+            "token_f1_macro_types",
+            "token_f1_macro_examples",
+            "aligned_token_accuracy",
+        ]
         candidate = self.changed(winners)
         candidate["eval_chrf"] -= 5
         decision = self.selection.consider(candidate)
@@ -40,7 +46,12 @@ class MajoritySelectionTests(unittest.TestCase):
         self.assertTrue(self.selection.consider(self.changed(winners))["accepted"])
 
     def test_accuracy_alias_and_roc_auc_do_not_add_votes(self):
-        candidate = {**self.metrics, "eval_accuracy": 100., "eval_roc_auc": 1., "eval_token_f1_micro": 100.}
+        candidate = {
+            **self.metrics,
+            "eval_accuracy": 100.0,
+            "eval_roc_auc": 1.0,
+            "eval_token_f1_micro": 100.0,
+        }
         decision = self.selection.consider(candidate)
         self.assertEqual(decision["wins"], 0)
         self.assertEqual(decision["required"], 6)

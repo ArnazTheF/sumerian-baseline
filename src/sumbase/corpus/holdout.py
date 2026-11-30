@@ -1,14 +1,16 @@
 """Разбиение перевода по коллекциям с проверкой прежнего обучения."""
+
 from __future__ import annotations
 
-from collections import Counter, defaultdict
 import re
+from collections import Counter, defaultdict
 
 from .parsers import loose_fingerprint
 from .quality import shingles
 
-
-EDITORIAL = re.compile(r"too fragmentary|no translation possible|not translated|untranslatable", re.I)
+EDITORIAL = re.compile(
+    r"too fragmentary|no translation possible|not translated|untranslatable", re.I
+)
 
 
 def groups(rows):
@@ -49,35 +51,59 @@ class NearIndex:
             shared = len(features & other)
             jaccard = shared / max(1, len(features | other))
             containment = shared / max(1, min(len(features), len(other)))
-            if jaccard >= .8 or (shared >= 12 and containment >= .95):
+            if jaccard >= 0.8 or (shared >= 12 and containment >= 0.95):
                 return self.rows[i]["id"]
         return None
 
 
 def clean(row):
     target = row["tgt"].strip()
-    return (target.lower() not in {"", "xxx", "..."} and not EDITORIAL.search(target)
-            and bool(re.search(r"[A-Za-z]", target)) and bool(loose_fingerprint(row["src"])))
+    return (
+        target.lower() not in {"", "xxx", "..."}
+        and not EDITORIAL.search(target)
+        and bool(re.search(r"[A-Za-z]", target))
+        and bool(loose_fingerprint(row["src"]))
+    )
 
 
 def overlap(left, right):
-    return {name: len(function(left) & function(right)) for name, function in
-            (("ids", identities), ("groups", groups), ("documents", documents), ("normalized_inputs", keys))}
+    return {
+        name: len(function(left) & function(right))
+        for name, function in (
+            ("ids", identities),
+            ("groups", groups),
+            ("documents", documents),
+            ("normalized_inputs", keys),
+        )
+    }
 
 
-def build_source_holdout(train, validation_pool, test_pool, prior_seen, heldout_sources,
-                         heldout_groups=None):
+def build_source_holdout(
+    train, validation_pool, test_pool, prior_seen, heldout_sources, heldout_groups=None
+):
     heldout_sources = set(heldout_sources)
     all_rows = train + validation_pool + test_pool
     heldout_groups = set(heldout_groups or ()) | groups(
-        [row for row in all_rows if set(row.get("sources", [])) & heldout_sources])
+        [row for row in all_rows if set(row.get("sources", [])) & heldout_sources]
+    )
     excluded = []
 
     def remove(row, stage, reason, match=None):
-        excluded.append({"id": row["id"], "stage": stage, "reason": reason,
-                         "group_ids": row.get("group_ids", []), "match": match})
+        excluded.append(
+            {
+                "id": row["id"],
+                "stage": stage,
+                "reason": reason,
+                "group_ids": row.get("group_ids", []),
+                "match": match,
+            }
+        )
 
-    prior_groups, prior_documents, prior_keys = groups(prior_seen), documents(prior_seen), keys(prior_seen)
+    prior_groups, prior_documents, prior_keys = (
+        groups(prior_seen),
+        documents(prior_seen),
+        keys(prior_seen),
+    )
     prior_ids = identities(prior_seen)
     prior_index = NearIndex(prior_seen)
     candidates = []
@@ -89,8 +115,12 @@ def build_source_holdout(train, validation_pool, test_pool, prior_seen, heldout_
         reason, match = None, None
         if not clean(row):
             reason = "invalid_translation"
-        elif (set(row.get("group_ids", [])) & prior_groups or documents([row]) & prior_documents
-              or row["id"] in prior_ids or loose_fingerprint(row["src"]) in prior_keys):
+        elif (
+            set(row.get("group_ids", [])) & prior_groups
+            or documents([row]) & prior_documents
+            or row["id"] in prior_ids
+            or loose_fingerprint(row["src"]) in prior_keys
+        ):
             reason = "previously_used_object_or_text"
         else:
             match = prior_index.match(row)
@@ -117,12 +147,18 @@ def build_source_holdout(train, validation_pool, test_pool, prior_seen, heldout_
     valid = []
     for row in validation_pool:
         reason, match = None, None
-        if set(row.get("sources", [])) & heldout_sources or set(row.get("group_ids", [])) & heldout_groups:
+        if (
+            set(row.get("sources", [])) & heldout_sources
+            or set(row.get("group_ids", [])) & heldout_groups
+        ):
             reason = "test_collection"
         elif not clean(row):
             reason = "invalid_translation"
-        elif (set(row.get("group_ids", [])) & test_groups or documents([row]) & test_documents
-              or loose_fingerprint(row["src"]) in test_keys):
+        elif (
+            set(row.get("group_ids", [])) & test_groups
+            or documents([row]) & test_documents
+            or loose_fingerprint(row["src"]) in test_keys
+        ):
             reason = "test_overlap"
         else:
             match = test_index.match(row)
@@ -136,18 +172,29 @@ def build_source_holdout(train, validation_pool, test_pool, prior_seen, heldout_
         raise ValueError("Валидационная выборка пуста")
 
     protected = valid + test
-    protected_groups, protected_documents, protected_keys = groups(protected), documents(protected), keys(protected)
+    protected_groups, protected_documents, protected_keys = (
+        groups(protected),
+        documents(protected),
+        keys(protected),
+    )
     protected_ids = identities(protected)
     protected_index = NearIndex(protected)
     filtered_train = []
     for row in train:
         reason, match = None, None
-        if set(row.get("sources", [])) & heldout_sources or set(row.get("group_ids", [])) & heldout_groups:
+        if (
+            set(row.get("sources", [])) & heldout_sources
+            or set(row.get("group_ids", [])) & heldout_groups
+        ):
             reason = "test_collection"
         elif not clean(row):
             reason = "invalid_translation"
-        elif (set(row.get("group_ids", [])) & protected_groups or documents([row]) & protected_documents
-              or row["id"] in protected_ids or loose_fingerprint(row["src"]) in protected_keys):
+        elif (
+            set(row.get("group_ids", [])) & protected_groups
+            or documents([row]) & protected_documents
+            or row["id"] in protected_ids
+            or loose_fingerprint(row["src"]) in protected_keys
+        ):
             reason = "heldout_overlap"
         else:
             match = protected_index.match(row)
@@ -165,11 +212,15 @@ def build_source_holdout(train, validation_pool, test_pool, prior_seen, heldout_
         rows.sort(key=lambda row: row["id"])
         if len(identities(rows)) != len(rows) or len(keys(rows)) != len(rows):
             raise ValueError(f"Повторяющиеся записи: {name}")
-    audit = {f"{left}_{right}": overlap(splits[left], splits[right]) for left, right in
-             (("train", "valid"), ("train", "test"), ("valid", "test"))}
+    audit = {
+        f"{left}_{right}": overlap(splits[left], splits[right])
+        for left, right in (("train", "valid"), ("train", "test"), ("valid", "test"))
+    }
     audit["test_previous_data"] = overlap(test, prior_seen)
     audit["test_train_source_overlap"] = sorted(sources(test) & sources(filtered_train))
     audit["test_valid_source_overlap"] = sorted(sources(test) & sources(valid))
-    if any(any(value.values()) if isinstance(value, dict) else bool(value) for value in audit.values()):
+    if any(
+        any(value.values()) if isinstance(value, dict) else bool(value) for value in audit.values()
+    ):
         raise ValueError(f"Пересечения в разбиении: {audit}")
     return splits, audit, excluded

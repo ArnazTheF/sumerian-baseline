@@ -1,6 +1,6 @@
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from prepare_translation_control import fair_take, quality_reason
@@ -20,8 +20,11 @@ class ControlSamplingTests(unittest.TestCase):
         self.assertEqual({r["group_ids"][0] for r in fair_take(rows, 2)}, {"long", "short"})
 
     def test_editorial_note_and_unreadable_source_are_flagged(self):
-        self.assertEqual(quality_reason({"src": "HA NUN MES x", "tgt": "(random signs?)"}),
-                         "editorial_only_target")
-        self.assertEqual(quality_reason({"src": "x x [...]", "tgt": "A full translation"}),
-                         "no_readable_source")
+        self.assertEqual(
+            quality_reason({"src": "HA NUN MES x", "tgt": "(random signs?)"}),
+            "editorial_only_target",
+        )
+        self.assertEqual(
+            quality_reason({"src": "x x [...]", "tgt": "A full translation"}), "no_readable_source"
+        )
         self.assertIsNone(quality_reason({"src": "2(disz) udu", "tgt": "two sheep"}))

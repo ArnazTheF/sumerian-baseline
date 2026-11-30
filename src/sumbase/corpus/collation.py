@@ -1,9 +1,10 @@
 """Сверка пар с текстом публикации; без оценки истинности перевода."""
-from collections import Counter, defaultdict
-from pathlib import Path
+
 import json
 import re
 import zipfile
+from collections import Counter, defaultdict
+from pathlib import Path
 
 from .parsers import fingerprint, ws
 
@@ -11,9 +12,11 @@ from .parsers import fingerprint, ws
 def clean_editorial_target(text):
     text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
     text = re.sub(r"^\((?:Contender|Opponent|Speaker|Teacher|Pupil|Student):\)\s*", "", text)
-    trailing = re.search(r"\[Akk\.:\]\s*\(Akkadian line (?:uninscribed|missing|illegible)\)\s*$", text, flags=re.I)
+    trailing = re.search(
+        r"\[Akk\.:\]\s*\(Akkadian line (?:uninscribed|missing|illegible)\)\s*$", text, flags=re.I
+    )
     if trailing:
-        text = text[:trailing.start()].rstrip(" ,")
+        text = text[: trailing.start()].rstrip(" ,")
     # Скобки внутри явно помеченного буквального пояснения учитываем отдельно.
     starts = list(re.finditer(r"\(\s*lit\.", text, re.I))
     for match in reversed(starts):
@@ -24,7 +27,7 @@ def clean_editorial_target(text):
                 end = i + 1
                 break
         if end is not None:
-            before, after = text[:match.start()], text[end:]
+            before, after = text[: match.start()], text[end:]
             if after and after[0] in ".,;:!?":
                 before = before.rstrip()
             text = before + after
@@ -33,7 +36,9 @@ def clean_editorial_target(text):
 
 
 def source_key(text):
-    text = re.sub(r"\(\$\s*(?:blank space|single ruling|double ruling)\s*\$\)", "", text, flags=re.I)
+    text = re.sub(
+        r"\(\$\s*(?:blank space|single ruling|double ruling)\s*\$\)", "", text, flags=re.I
+    )
     return fingerprint(text)
 
 
@@ -48,7 +53,9 @@ def primary_atf(path, source, wanted):
         if header:
             tid = header[1]
             occurrences[tid] += 1
-            uid = source + ":" + tid + (f":edition{occurrences[tid]}" if occurrences[tid] > 1 else "")
+            uid = (
+                source + ":" + tid + (f":edition{occurrences[tid]}" if occurrences[tid] > 1 else "")
+            )
             surface = column = ""
             current = None
         elif text.startswith("@column"):
@@ -90,21 +97,31 @@ def annotated_lines(data):
                 form = node.get("f", {})
                 if form.get("form"):
                     current["forms"].append(form["form"])
-                    current["lemmas"].append({key: form.get(key) for key in ("form", "lang", "cf", "gw", "sense", "pos")})
+                    current["lemmas"].append(
+                        {key: form.get(key) for key in ("form", "lang", "cf", "gw", "sense", "pos")}
+                    )
             visit(node.get("cdl", []))
+
     visit(data.get("cdl", []))
-    return {lid: [{"src": " ".join(line["forms"]), "lemmas": line["lemmas"], "targets": []}]
-            for lid, line in result.items()}
+    return {
+        lid: [{"src": " ".join(line["forms"]), "lemmas": line["lemmas"], "targets": []}]
+        for lid, line in result.items()
+    }
 
 
 def html_targets(path):
     from lxml import html
+
     tree = html.fromstring(Path(path).read_bytes())
     result = {}
     for cell in tree.xpath('//*[@id][contains(concat(" ",normalize-space(@class)," ")," xtr ")]'):
-        for node in list(cell.xpath('.//*')):
+        for node in list(cell.xpath(".//*")):
             classes = set(node.get("class", "").split())
-            if classes & {"note", "notelink", "xtr-label"} or "showNote" in node.get("onmouseover", "") or node.tag == "script":
+            if (
+                classes & {"note", "notelink", "xtr-label"}
+                or "showNote" in node.get("onmouseover", "")
+                or node.tag == "script"
+            ):
                 if node.getparent() is not None:
                     node.drop_tree()
         result[cell.get("id")] = ws(cell.text_content())
@@ -116,11 +133,20 @@ class PrimaryEditions:
         self.root = Path(root)
         self.docs = documents
         decisions_path = self.root / "curation/editorial_decisions.jsonl"
-        self.edit_cases = {d["case_id"]: d for line in decisions_path.read_text().splitlines()
-                           if (d := json.loads(line)).get("action") == "select_target"} if decisions_path.exists() else {}
+        self.edit_cases = (
+            {
+                d["case_id"]: d
+                for line in decisions_path.read_text().splitlines()
+                if (d := json.loads(line)).get("action") == "select_target"
+            }
+            if decisions_path.exists()
+            else {}
+        )
         self.lines, self.targets = {}, {}
-        for path, source in (("cdli/cdliatf_unblocked.atf", "cdli"),
-                             ("mtaac/dataset/original/sumerian_translated.atf", "mtaac_atf")):
+        for path, source in (
+            ("cdli/cdliatf_unblocked.atf", "cdli"),
+            ("mtaac/dataset/original/sumerian_translated.atf", "mtaac_atf"),
+        ):
             self.lines.update(primary_atf(self.root / "raw" / path, source, wanted))
         by_archive = defaultdict(list)
         for uid in wanted:
@@ -131,7 +157,9 @@ class PrimaryEditions:
             with zipfile.ZipFile(path) as archive:
                 for uid in uids:
                     record = documents[uid]
-                    self.lines[uid] = annotated_lines(json.loads(archive.read(record["raw_member"])))
+                    self.lines[uid] = annotated_lines(
+                        json.loads(archive.read(record["raw_member"]))
+                    )
                     project, tid = uid.removeprefix("oracc/").rsplit(":", 1)
                     html_path = self.root / "raw/translations" / project / (tid + ".html")
                     if html_path.exists():
@@ -141,11 +169,21 @@ class PrimaryEditions:
         provenance = row.get("provenance", [])
         if not provenance and row.get("segment"):
             segment, uid = row["segment"], row["document"]
-            provenance = [{"document": uid, "segment_id": uid + ":" + segment["id"],
-                           "line_ids": segment.get("line_ids", []), "target_original": segment["tgt"]}]
+            provenance = [
+                {
+                    "document": uid,
+                    "segment_id": uid + ":" + segment["id"],
+                    "line_ids": segment.get("line_ids", []),
+                    "target_original": segment["tgt"],
+                }
+            ]
             row = {"src": segment["src"], "tgt": segment["tgt"]}
         if not provenance:
-            return {"primary_match": False, "issues": ["provenance_missing"], "semantic_review": "not_assessed"}
+            return {
+                "primary_match": False,
+                "issues": ["provenance_missing"],
+                "semantic_review": "not_assessed",
+            }
         by_doc, issues, lexical = defaultdict(list), [], []
         for prov in provenance:
             uid = prov["document"]
@@ -167,24 +205,38 @@ class PrimaryEditions:
                 cell_id = prov["segment_id"].removeprefix(uid + ":")
                 targets = [self.targets.get(uid, {}).get(cell_id, "")]
             else:
-                targets = [target for line in self.lines.get(uid, {}).get(target_anchor, []) for target in line["targets"]]
+                targets = [
+                    target
+                    for line in self.lines.get(uid, {}).get(target_anchor, [])
+                    for target in line["targets"]
+                ]
             if ws(expected) not in {ws(target) for target in targets}:
                 issues.append("published_target_mismatch")
             if "target_edited" in prov:
                 decision = self.edit_cases.get(prov.get("target_edit_case"), {})
-                if (decision.get("target") != prov["target_edited"]
-                        or ws(decision.get("expected_target", "")) != ws(expected)
-                        or prov["target_edited"] not in expected):
+                if (
+                    decision.get("target") != prov["target_edited"]
+                    or ws(decision.get("expected_target", "")) != ws(expected)
+                    or prov["target_edited"] not in expected
+                ):
                     issues.append("target_edit_not_supported_by_decision")
-            by_doc[uid].append({"src": "\n".join(line["src"] for line in selected),
-                                "target": clean_editorial_target(prov.get("target_edited", expected))})
+            by_doc[uid].append(
+                {
+                    "src": "\n".join(line["src"] for line in selected),
+                    "target": clean_editorial_target(prov.get("target_edited", expected)),
+                }
+            )
         source_matches = target_matches = joint_match = False
         for values in by_doc.values():
             for start in range(len(values)):
                 for end in range(start + 1, min(len(values), start + 6) + 1):
                     selected = values[start:end]
-                    sm = source_key("\n".join(item["src"] for item in selected)) == source_key(row["src"])
-                    tm = ws("\n".join(item["target"] for item in selected)) == clean_editorial_target(row["tgt"])
+                    sm = source_key("\n".join(item["src"] for item in selected)) == source_key(
+                        row["src"]
+                    )
+                    tm = ws(
+                        "\n".join(item["target"] for item in selected)
+                    ) == clean_editorial_target(row["tgt"])
                     source_matches |= sm
                     target_matches |= tm
                     joint_match |= sm and tm
@@ -197,10 +249,18 @@ class PrimaryEditions:
         langs = sorted({lemma.get("lang", "und") for lemma in lexical if lemma.get("lang")})
         if any(not lang.startswith("sux") for lang in langs):
             issues.append("annotated_non_sumerian_word")
-        annotated = [lemma for lemma in lexical if lemma.get("gw") and lemma.get("pos") not in {"X", "u"}]
-        return {"primary_match": not issues, "issues": sorted(set(issues)), "languages": langs,
-                "annotation_words": len(lexical), "lemmatized_words": len(annotated),
-                "lexical_evidence": annotated, "semantic_review": "not_assessed_by_collation"}
+        annotated = [
+            lemma for lemma in lexical if lemma.get("gw") and lemma.get("pos") not in {"X", "u"}
+        ]
+        return {
+            "primary_match": not issues,
+            "issues": sorted(set(issues)),
+            "languages": langs,
+            "annotation_words": len(lexical),
+            "lemmatized_words": len(annotated),
+            "lexical_evidence": annotated,
+            "semantic_review": "not_assessed_by_collation",
+        }
 
 
 def assessment_coverage(row, decisions):
@@ -210,7 +270,12 @@ def assessment_coverage(row, decisions):
         total += 1
         matches = []
         for case in decisions.get(prov.get("text_id"), []):
-            if case["action"] not in {"accept_as_published", "select_target", "keep_source_span", "extend_source_span"}:
+            if case["action"] not in {
+                "accept_as_published",
+                "select_target",
+                "keep_source_span",
+                "extend_source_span",
+            }:
                 continue
             scope = case.get("new_line_ids", case.get("line_ids", []))
             if set(prov["line_ids"]) <= set(scope):
@@ -223,5 +288,10 @@ def assessment_coverage(row, decisions):
         status = "casewise_editorial_assessment"
     elif assessed:
         status = "partly_casewise_assessed"
-    return {"status": status, "assessed_provenance_spans": assessed,
-            "total_provenance_spans": total, "case_ids": sorted(case_ids), "expert_certified": False}
+    return {
+        "status": status,
+        "assessed_provenance_spans": assessed,
+        "total_provenance_spans": total,
+        "case_ids": sorted(case_ids),
+        "expert_certified": False,
+    }

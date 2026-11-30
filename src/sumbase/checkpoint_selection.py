@@ -1,10 +1,18 @@
 """Сравнение чекпойнтов большинством validation-метрик."""
+
 import math
 
 DIRECTIONS = {
-    "bleu": 1, "chrf": 1, "cer": -1, "wer": -1, "loss": -1,
-    "exact_match": 1, "token_precision_micro": 1, "token_recall_micro": 1,
-    "token_f1_macro_types": 1, "token_f1_macro_examples": 1,
+    "bleu": 1,
+    "chrf": 1,
+    "cer": -1,
+    "wer": -1,
+    "loss": -1,
+    "exact_match": 1,
+    "token_precision_micro": 1,
+    "token_recall_micro": 1,
+    "token_f1_macro_types": 1,
+    "token_f1_macro_examples": 1,
     "aligned_token_accuracy": 1,
 }
 RULE_NAME = f"majority_{len(DIRECTIONS) // 2 + 1}_of_{len(DIRECTIONS)}"
@@ -13,7 +21,11 @@ RULE_NAME = f"majority_{len(DIRECTIONS) // 2 + 1}_of_{len(DIRECTIONS)}"
 class MajoritySelection:
     def __init__(self, state=None):
         state = state or {}
-        self.best = {key: state["best"][key] for key in DIRECTIONS} if state.get("best") is not None else None
+        self.best = (
+            {key: state["best"][key] for key in DIRECTIONS}
+            if state.get("best") is not None
+            else None
+        )
         self.version = int(state.get("version", 0))
         self.bad_rounds = int(state.get("bad_rounds", 0))
 
@@ -35,9 +47,22 @@ class MajoritySelection:
             self.bad_rounds = 0
         else:
             self.bad_rounds += 1
-        return {"accepted": accepted, "initial": initial, "wins": len(improved), "required": required,
-                "improved": improved, "regressed": regressed, "tied": tied,
-                "candidate": candidate, "selected_version": self.version}
+        return {
+            "accepted": accepted,
+            "initial": initial,
+            "wins": len(improved),
+            "required": required,
+            "improved": improved,
+            "regressed": regressed,
+            "tied": tied,
+            "candidate": candidate,
+            "selected_version": self.version,
+        }
 
     def state(self):
-        return {"best": self.best, "version": self.version, "bad_rounds": self.bad_rounds, "rule": RULE_NAME}
+        return {
+            "best": self.best,
+            "version": self.version,
+            "bad_rounds": self.bad_rounds,
+            "rule": RULE_NAME,
+        }
