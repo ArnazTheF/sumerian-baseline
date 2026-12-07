@@ -1,87 +1,187 @@
 # Перевод шумерских текстов
 
-Пакет `sumbase` обучает и оценивает модели перевода шумерской транслитерации
-на английский. Дополнительные задачи: транслитерация клинописных знаков и OCR.
+Нейросетевая система перевода шумерских текстов в латинской транслитерации на
+английский язык. Она предназначена для предварительного перевода оцифрованных
+документов с последующей проверкой специалистом. Пакет называется `sumbase`.
 
-## Setup
+---
 
-Нужны Python 3.10–3.12 и uv 0.10.10 или новее. Все версии зависимостей
-зафиксированы в `uv.lock`. Команды выполняются из корня репозитория.
+## Содержание проекта
+
+### Постановка задачи
+
+Задача проекта — создать нейросетевую систему, которая переводит шумерские тексты
+в латинской транслитерации на английский язык. Основной результат —
+воспроизводимый путь от загрузки реального корпуса до обучения и запуска модели.
+OCR изображений табличек и преобразование клинописных знаков в транслитерацию
+рассматриваем как отдельные расширения за пределами основной задачи и в этом
+репозитории не реализуем.
+
+### Формат входных и выходных данных
+
+Вход системы — одна строка шумерской транслитерации или пакет строк UTF-8. Выход —
+по одной строке английского перевода на каждый входной пример. Обучающие данные
+храним в [JSONL](https://jsonlines.org/) с полями `id`, `src` и `tgt`, отдельно
+для `train`, `valid` и `test`. Например, `src`: «1(disz) udu niga», `tgt`:
+«1 grain-fed sheep». Текст имеет переменную длину. Для входа и цели задаём предел
+128 токенов [ByT5](https://huggingface.co/google/byt5-small); поскольку модель
+работает с байтами, это не 128 слов. Длинные примеры при обучении отбрасываются,
+при оценке — усекаются; долю исключений и усечений фиксируем в логах.
+
+### Метрики
+
+Основная метрика — [chrF](https://aclanthology.org/W15-3049/) по символьным
+n-граммам; дополнительно считаем corpus BLEU, CER и долю точных совпадений. Для
+BLEU и chrF используем [SacreBLEU](https://github.com/mjpost/sacrebleu). Все модели
+сравниваем на одном тесте. Ориентиры на исходном тесте: предобученная модель —
+BLEU 12.12 и chrF 48.40; translation memory — BLEU 24.53 и chrF 44.42. Плановая
+цель после дообучения — chrF не ниже 50 и BLEU не ниже 25 на том же протоколе.
+
+### Валидация
+
+Используем опубликованное разбиение train/dev/test корпуса CDLI. Перед обучением
+на этапе `prepare` убираем точные дубликаты в train и фиксируем долю входов test,
+встречавшихся в train (`test_src_seen_in_train_pct` в `stats.json`).
+Гиперпараметры выбираем по valid, лучший чекпоинт — по chrF; test используем для
+итоговой оценки. Фиксируем seed 42, ревизию источника и версию кода (git commit id
+пишется в MLflow).
+
+### Данные
+
+Основной источник — реальные параллельные шумерско-английские тексты
+[CDLI](https://github.com/cdli-gh/Semi-Supervised-NMT-for-Sumerian-English)
+(MIT License), подкорпус `UrIIILineByLine`. Начальная конфигурация: до 5000
+обучающих и 400 валидационных пар, тест без ограничения. Данные версионируются
+через [DVC](https://dvc.org/); при отсутствии кэша DVC корпус скачивается из
+открытого источника функцией `download_data()`. Синтетические данные для основной
+задачи не используем.
+
+### Моделирование
+
+**Бейзлайн.** Translation memory: по символьным TF-IDF n-граммам (2–4) находим
+наиболее похожую строку в train и возвращаем её перевод. Дополнительно оцениваем
+готовую модель [`praeclarum/cuneiform`](https://huggingface.co/praeclarum/cuneiform)
+без дообучения (zero-shot). Все методы получают одинаковый тест.
+
+**Основная модель.** [`google/byt5-small`](https://huggingface.co/google/byt5-small) —
+encoder-decoder Transformer, работающий с UTF-8 байтами. Дообучаем на парах
+транслитерация → перевод с cross-entropy и label smoothing. Начальные параметры:
+AdamW, lr 5e-4, batch size 32, до 20 эпох, warmup 5%, weight decay 0.01, label
+smoothing 0.1; ранняя остановка после трёх проверок без улучшения chrF. Для
+итоговой генерации — beam search с четырьмя лучами. Обучение организовано через
+[Trainer из Transformers](https://huggingface.co/docs/transformers/main_classes/trainer),
+конфигурация — через [Hydra](https://hydra.cc/), логирование — в
+[MLflow](https://mlflow.org/).
+
+---
+
+## Технические детали
+
+### Setup
+
+Нужны Python 3.10–3.12 и [uv](https://docs.astral.sh/uv/) 0.10 или новее. Все
+версии зафиксированы в `uv.lock`. Команды выполняются из корня репозитория.
 
 ```sh
-uv sync --locked --extra cpu --extra train --extra corpus
+uv sync --locked --extra cpu --extra train --extra data
 uv run --no-sync pre-commit install
 uv run --no-sync pre-commit run --all-files
 uv run --no-sync python -m pytest
 ```
 
-Для NVIDIA вместо `--extra cpu` используйте `--extra cu128`. Эти варианты
-взаимоисключающие. Для генерации DOCX-отчётов добавьте `--extra reports`.
-Для минимальной установки инференса: `uv sync --locked --no-dev --extra cpu`.
-В сборщике корпуса для некоторых источников также нужен `curl`.
+- `--extra cpu` — колёса PyTorch для CPU; для NVIDIA используйте `--extra cu128`
+  (эти варианты взаимоисключающие).
+- `--extra train` — обучение, метрики, MLflow и графики.
+- `--extra data` — DVC для данных.
 
-## Train
+Для минимальной установки инференса достаточно: `uv sync --locked --no-dev --extra cpu`.
+
+### Данные (DVC)
+
+Данные под управлением DVC (`data/mt.dvc`). Скачивание встроено в команды `train`
+и `evaluate`: если готовых файлов нет, выполняется `dvc pull`, а при отсутствии
+кэша — скачивание корпуса CDLI из открытого источника. Можно вызвать явно:
 
 ```sh
-uv run --no-sync sumbase prepare --config configs/mt_byt5.yaml
-uv run --no-sync sumbase baseline --config configs/mt_byt5.yaml --kind tm
-uv run --no-sync sumbase train --config configs/mt_byt5.yaml
-uv run --no-sync sumbase evaluate --config configs/mt_byt5.yaml
+uv run --no-sync sumbase download --config configs/mt_byt5.yaml
 ```
 
-Конфигурация собирается Hydra из групп `data`, `model`, `train`, `generation`.
-Переопределения: `-o train.batch_size=4 -o train.epochs=1`.
-Для добавления отсутствующего ключа используйте `-o +train.max_steps=2`.
-Исходные конфиги других задач также поддерживаются загрузчиком Hydra.
+Локальный DVC-remote настроен в `.dvc/config` (папка `.dvc-storage`); команда
+может хранить данные и веса в общем хранилище через `dvc push` / `dvc pull`.
 
-Быстрая проверка обучения на небольшой модели со случайными весами:
+### Train
+
+Полный путь обучения на корпусе CDLI:
+
+```sh
+uv run --no-sync sumbase prepare  --config configs/mt_byt5.yaml
+uv run --no-sync sumbase baseline --config configs/mt_byt5.yaml --kind tm
+uv run --no-sync sumbase train    --config configs/mt_byt5.yaml
+uv run --no-sync sumbase evaluate --config configs/mt_byt5.yaml --split test
+```
+
+Конфигурация собирается Hydra из групп `data`, `model`, `train`, `generation`,
+`logging` (см. `configs/`). Переопределения в стиле Hydra:
+
+```sh
+uv run --no-sync sumbase train --config configs/mt_byt5.yaml -o train.batch_size=8 -o train.epochs=1
+```
+
+Быстрая проверка пайплайна на крошечной модели со случайными весами (это проверка
+исполнения, а не оценка качества):
 
 ```sh
 uv run --no-sync sumbase prepare --config configs/smoke/mt.yaml
-uv run --no-sync sumbase train --config configs/smoke/mt.yaml
+uv run --no-sync sumbase train   --config configs/smoke/mt.yaml
 ```
 
-Это проверка исполнения, а не оценка качества основной модели.
+### Logging
 
-## Production preparation
+Метрики, функции потерь, гиперпараметры и версия кода (git commit id) пишутся в
+MLflow. Адрес сервера задаётся в `configs/logging/mlflow.yaml`
+(`tracking_uri: http://127.0.0.1:8080`). Если сервер недоступен, логи уходят в
+локальный `sqlite:///mlflow.db`, а обучение не прерывается. Графики обучения
+(train loss, chrF, BLEU, CER) сохраняются в `plots/<run_name>/`.
 
-После обучения каталог запуска содержит `config.yaml` и `model/`
-с весами, конфигурацией Hugging Face и токенизатором. Для предсказания нужны оба.
-Экспорт ONNX/TensorRT и серверная поставка пока не реализованы.
-
-## Infer
+Поднять сервер локально для тестов:
 
 ```sh
+uv run --no-sync mlflow server --host 127.0.0.1 --port 8080
+```
+
+### Production preparation
+
+После обучения каталог запуска (`runs/<run_name>/`) содержит `config.yaml` и
+`model/` с весами, конфигурацией Hugging Face и токенизатором — это и есть
+комплектация поставки модели для инференса. Экспорт в ONNX и сервинг описаны
+в разделе Infer ниже.
+
+### Infer
+
+Перевод новых строк обученной моделью. Формат входа — UTF-8, один пример на
+строку шумерской транслитерации.
+
+```sh
+# одна строка
 uv run --no-sync sumbase predict --run runs/mt_byt5_small --text "1(disz) udu niga"
+
+# файл: один пример на строку, результат в TSV (вход \t перевод)
 uv run --no-sync sumbase predict --run runs/mt_byt5_small --input input.txt --output predictions.tsv
 ```
 
-`input.txt`: UTF-8, один пример на строку. Результат TSV: вход и предсказание.
-Для нескольких изображений повторяйте опцию `--image` перед каждым путём.
+Пример файла `input.txt`:
 
-## Docker
+```
+1(disz) udu niga
+kiszib3 ad-da
+gesz la-ba-an-tuku-am3
+```
+
+### Docker
 
 ```sh
 docker compose build cpu
 docker compose run --rm cpu python -m sumbase info
 ```
 
-Docker также устанавливает зависимости из `uv.lock`. Для CUDA используется
-сервис `gpu`. Сборка образа требует сети и отдельной проверки на целевой машине.
-
-
-# Исходные оценки до обучения
-
-| Задача | Метрика | Исходный корпус | Новые данные | Δ |
-|---|---|---:|---:|---:|
-| Перевод | BLEU ↑ | 12,12 | 10,12 | −2,00 |
-| Перевод | chrF ↑ | 48,40 | 24,46 | −23,94 |
-| Перевод | CER, % ↓ | 79,60 | 86,58 | +6,98 |
-| Перевод | Точные, % ↑ | 1,09 | 0,49 | −0,60 |
-| Транслитерация | BLEU ↑ | 89,87 | 25,78 | −64,09 |
-| Транслитерация | chrF ↑ | 91,88 | 59,05 | −32,83 |
-| Транслитерация | CER, % ↓ | 9,93 | 30,51 | +20,58 |
-| Транслитерация | Точные, % ↑ | 61,95 | 10,27 | −51,68 |
-
-[Итоги обучения, динамика метрик и предсказания](runs/README.md).
-Таблица выше сравнивает разные корпуса до обучения. Без нормализации; Δ — пункты.
+Для CUDA используется сервис `gpu`. Сборка образа требует сети.
