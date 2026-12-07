@@ -22,50 +22,29 @@ def dispatch(args):
     from .config import load_config
 
     cfg = load_config(args.config, args.override)
-    if args.cmd == "memcheck":
-        from .memcheck import memcheck
-
-        result = memcheck(cfg, args.budget_gb, args.estimate)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        sys.exit(0 if result.get("fits", True) else 1)
     if args.cmd == "prepare":
         from .data import prepare
 
         result = prepare(cfg)
     elif args.cmd == "train":
-        if cfg.task == "ocr":
-            from .ocr import train_ocr
+        from .seq2seq import train_text
 
-            result = train_ocr(cfg, run_test=not args.no_test)
-        else:
-            from .seq2seq import train_text
-
-            result = train_text(cfg, run_test=not args.no_test)
+        result = train_text(cfg, run_test=not args.no_test)
     elif args.cmd == "evaluate":
-        if cfg.task == "ocr":
-            from .ocr import evaluate_ocr
+        from .seq2seq import evaluate_text
 
-            result = evaluate_ocr(cfg, cfg.paths.output_dir, args.split)
-        else:
-            from .seq2seq import evaluate_text
-
-            result = evaluate_text(cfg, cfg.paths.output_dir, args.split)
+        result = evaluate_text(cfg, cfg.paths.output_dir, args.split)
     else:
-        if cfg.task == "ocr" and args.kind == "tm":
-            sys.exit(
-                "translation memory определена только для текстовых задач; для ocr есть --kind zeroshot"
-            )
         from . import baselines
 
-        result = (baselines.translation_memory if args.kind == "tm" else baselines.zeroshot)(
-            cfg, args.split
-        )
+        maker = baselines.translation_memory if args.kind == "tm" else baselines.zeroshot
+        result = maker(cfg, args.split)
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
 
 
 @click.group()
 def cli():
-    """Подготовка данных, обучение и предсказание для шумерских текстов."""
+    """Подготовка данных, обучение и предсказание для перевода шумерских текстов."""
 
 
 def config_options(function):
@@ -79,12 +58,14 @@ def invoke(command, **kwargs):
 
 @cli.command()
 def info():
+    """Показать устройство (CPU/GPU/MPS) и версию torch."""
     invoke("info")
 
 
 @cli.command()
 @config_options
 def prepare(**kwargs):
+    """Скачать и подготовить параллельный корпус."""
     invoke("prepare", **kwargs)
 
 
@@ -92,6 +73,7 @@ def prepare(**kwargs):
 @config_options
 @click.option("--no-test", is_flag=True)
 def train(**kwargs):
+    """Обучить модель перевода."""
     invoke("train", **kwargs)
 
 
@@ -99,6 +81,7 @@ def train(**kwargs):
 @config_options
 @click.option("--split", type=click.Choice(["valid", "test"]), default="test")
 def evaluate(**kwargs):
+    """Посчитать метрики на valid или test."""
     invoke("evaluate", **kwargs)
 
 
@@ -107,29 +90,18 @@ def evaluate(**kwargs):
 @click.option("--split", type=click.Choice(["valid", "test"]), default="test")
 @click.option("--kind", type=click.Choice(["tm", "zeroshot"]), default="tm")
 def baseline(**kwargs):
+    """Контрольный бейзлайн: translation memory или zero-shot."""
     invoke("baseline", **kwargs)
 
 
 @cli.command()
-@config_options
-@click.option("--budget-gb", type=float)
-@click.option("--estimate", is_flag=True)
-def memcheck(**kwargs):
-    invoke("memcheck", **kwargs)
-
-
-@cli.command()
-@click.option("--run", type=click.Path())
-@click.option("--text", multiple=True)
-@click.option("--input", type=click.Path(exists=True))
-@click.option("--image", multiple=True, type=click.Path(exists=True))
+@click.option("--run", type=click.Path(), help="Каталог запуска с обученной моделью")
+@click.option("--text", multiple=True, help="Входная строка (можно повторять)")
+@click.option("--input", type=click.Path(exists=True), help="Файл UTF-8, один пример на строку")
 @click.option("--num-beams", type=int)
-@click.option("--output", type=click.Path())
-@click.option("--pipeline", is_flag=True)
-@click.option("--ocr-run", type=click.Path())
-@click.option("--translit-run", type=click.Path())
-@click.option("--mt-run", type=click.Path())
+@click.option("--output", type=click.Path(), help="Куда записать TSV с предсказаниями")
 def predict(**kwargs):
+    """Перевести новые строки обученной моделью."""
     invoke("predict", **kwargs)
 
 

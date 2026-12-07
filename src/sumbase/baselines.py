@@ -35,14 +35,6 @@ def translation_memory(cfg: Config, split: str = "test") -> dict:
 
 
 def zeroshot(cfg: Config, split: str = "test") -> dict:
-    if cfg.task == "translit":
-        from .pretrained import zeroshot_translit
-
-        return zeroshot_translit(cfg, split)
-    if cfg.task == "ocr":
-        from .pretrained import zeroshot_ocr
-
-        return zeroshot_ocr(cfg, split)
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
     bl = cfg.get("baselines", {}) or {}

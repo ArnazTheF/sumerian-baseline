@@ -5,14 +5,14 @@ x-common: &common
   environment:
     - HF_TOKEN=${HF_TOKEN:-}
     - SUMBASE_LOGLEVEL=${SUMBASE_LOGLEVEL:-INFO}
-    - TASKS=${TASKS:-}
+    - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-}
   volumes:
     - ./src:/app/src
     - ./configs:/app/configs
     - ./tests:/app/tests
-    - ./scripts:/app/scripts
     - ./data:/app/data
     - ./runs:/app/runs
+    - ./plots:/app/plots
     - ./hf_cache:/cache
 
 services:

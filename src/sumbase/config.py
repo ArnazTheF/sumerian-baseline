@@ -6,8 +6,6 @@ from typing import Any
 
 import yaml
 
-from .model_storage import WEIGHTS_ROOT
-
 
 class Config(dict):
     def __getattr__(self, key: str) -> Any:
@@ -56,11 +54,10 @@ def load_config(path: str | Path, overrides: list[str] | None = None) -> Config:
     for required in ("task", "run_name", "paths"):
         if required not in raw:
             raise ValueError(f"В конфиге {path} нет обязательного поля '{required}'")
-    if raw["task"] not in {"mt", "translit", "ocr"}:
-        raise ValueError("task должен быть одним из: mt, translit, ocr")
+    if raw["task"] != "mt":
+        raise ValueError("task должен быть 'mt' (перевод шумерской транслитерации)")
     raw.setdefault("seed", 42)
     raw["paths"].setdefault("output_dir", f"runs/{raw['run_name']}")
-    raw["paths"].setdefault("weights_dir", str(WEIGHTS_ROOT / "trained" / raw["run_name"]))
     return _deep_to_config(raw)
 
 

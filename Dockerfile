@@ -12,8 +12,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-RUN uv sync --locked --no-dev --extra train --extra corpus --extra ${TORCH_VARIANT}
+RUN uv sync --locked --no-dev --extra train --extra ${TORCH_VARIANT}
 COPY configs ./configs
-COPY scripts ./scripts
 COPY tests ./tests
 CMD ["python", "-m", "sumbase", "--help"]

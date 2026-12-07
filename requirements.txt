@@ -1,2 +1,0 @@
-# Compatibility entry point. The reproducible installation uses uv.lock.
--e .[train]
