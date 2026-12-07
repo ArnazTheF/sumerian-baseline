@@ -16,4 +16,4 @@ metric_for_best: chrf
 max_valid_during_train: 400
 logging_steps: 50
 num_workers: 2
-report_to: tensorboard
+report_to: none

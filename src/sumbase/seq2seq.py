@@ -153,6 +153,10 @@ def _training_args(cfg: Config, run_dir: Path, bf16: bool, fp16: bool, report_to
 
     train, generation = cfg.train, cfg.generation
     strategy = train.get("eval_strategy", "epoch")
+    device = pick_device()
+    # Многопроцессный DataLoader с воркерами надёжно работает только на CUDA;
+    # на MPS/CPU (в т.ч. macOS) включённые воркеры приводят к ошибкам шаринга.
+    num_workers = int(train.get("num_workers", 2)) if device == "cuda" else 0
     return Seq2SeqTrainingArguments(
         output_dir=str(run_dir / "checkpoints"),
         overwrite_output_dir=True,
@@ -183,13 +187,13 @@ def _training_args(cfg: Config, run_dir: Path, bf16: bool, fp16: bool, report_to
         bf16=bf16,
         fp16=fp16,
         gradient_checkpointing=bool(train.get("gradient_checkpointing", False)),
-        dataloader_num_workers=int(train.get("num_workers", 2)),
+        dataloader_num_workers=num_workers,
         report_to=report_to,
         logging_dir=str(run_dir / "logs"),
         seed=int(cfg.seed),
         remove_unused_columns=False,
-        use_cpu=pick_device() == "cpu",
-        dataloader_pin_memory=pick_device() == "cuda",
+        use_cpu=device == "cpu",
+        dataloader_pin_memory=device == "cuda",
         disable_tqdm=bool(train.get("disable_tqdm", False)),
     )
 
@@ -252,7 +256,7 @@ def train_text(cfg: Config, run_test: bool = True) -> dict:
     if patience:
         callbacks.append(EarlyStoppingCallback(early_stopping_patience=patience))
 
-    mlflow_cfg = cfg.get("logging", {}).get("mlflow", {})
+    mlflow_cfg = cfg.get("logging", {})
     report_to = cfg.train.get("report_to", "none")
     mlflow_on = False
     if mlflow_cfg.get("enabled"):
