@@ -217,7 +217,10 @@ def train_text(cfg: Config, run_test: bool = True) -> dict:
         Seq2SeqTrainer,
     )
 
+    from .data import ensure_data
+
     set_seed(int(cfg.seed))
+    ensure_data(cfg)
     data_dir, run_dir = Path(cfg.paths.data_dir), Path(cfg.paths.output_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     save_config(cfg, run_dir / "config.yaml")
@@ -299,7 +302,10 @@ def train_text(cfg: Config, run_test: bool = True) -> dict:
 def evaluate_text(
     cfg: Config, run_dir: str | Path, split: str = "test", model=None, tok=None
 ) -> dict:
+    from .data import ensure_data
+
     run_dir = Path(run_dir)
+    ensure_data(cfg)
     if model is None:
         tok, model = load_trained(run_dir)
     rows = read_jsonl(Path(cfg.paths.data_dir) / f"{split}.jsonl")

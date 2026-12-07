@@ -22,7 +22,11 @@ def dispatch(args):
     from .config import load_config
 
     cfg = load_config(args.config, args.override)
-    if args.cmd == "prepare":
+    if args.cmd == "download":
+        from .data import ensure_data
+
+        result = ensure_data(cfg)
+    elif args.cmd == "prepare":
         from .data import prepare
 
         result = prepare(cfg)
@@ -60,6 +64,13 @@ def invoke(command, **kwargs):
 def info():
     """Показать устройство (CPU/GPU/MPS) и версию torch."""
     invoke("info")
+
+
+@cli.command()
+@config_options
+def download(**kwargs):
+    """Получить данные: готовые файлы, иначе dvc pull, иначе открытый источник."""
+    invoke("download", **kwargs)
 
 
 @cli.command()

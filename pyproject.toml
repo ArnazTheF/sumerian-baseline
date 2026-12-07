@@ -29,6 +29,9 @@ corpus = ["pyarrow>=18,<24", "lxml>=5,<7", "langid==1.1.6", "requests>=2.32,<3"]
 reports = ["python-docx>=1.1,<2", "pandas>=2,<3"]
 cpu = ["torch==2.7.1", "torchvision==0.22.1"]
 cu128 = ["torch==2.7.1", "torchvision==0.22.1"]
+data = [
+    "dvc>=3,<4",
+]
 
 [dependency-groups]
 dev = ["pre-commit>=4,<5", "black==25.1.0", "isort==6.0.1", "flake8==7.2.0", "pytest>=8,<9"]
