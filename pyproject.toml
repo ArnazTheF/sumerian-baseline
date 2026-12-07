@@ -24,7 +24,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-train = ["datasets>=3.6,<5", "tensorboard>=2.16,<3", "pandas>=2,<3", "scikit-learn>=1.4,<2"]
+train = [
+    "datasets>=3.6,<5",
+    "tensorboard>=2.16,<3",
+    "pandas>=2,<3",
+    "scikit-learn>=1.4,<2",
+    "mlflow>=3.18.0",
+    "matplotlib>=3.10.9",
+]
 corpus = ["pyarrow>=18,<24", "lxml>=5,<7", "langid==1.1.6", "requests>=2.32,<3"]
 reports = ["python-docx>=1.1,<2", "pandas>=2,<3"]
 cpu = ["torch==2.7.1", "torchvision==0.22.1"]

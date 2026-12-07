@@ -51,3 +51,9 @@ hf_cache/
 /runs/smoke_*/
 /runs/**/*.tsv
 /runs/**/*.json
+
+# Графики smoke-прогонов не коммитим
+/plots/smoke_*/
+/mlruns/
+/mlflow.db
+/mlartifacts/

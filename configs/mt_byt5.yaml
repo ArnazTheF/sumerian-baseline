@@ -3,6 +3,7 @@ defaults:
   - model: byt5
   - train: default
   - generation: beam
+  - logging: mlflow
   - _self_
 task: mt
 run_name: mt_byt5_small

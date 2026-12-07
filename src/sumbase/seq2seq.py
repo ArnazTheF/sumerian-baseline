@@ -148,12 +148,11 @@ def generate_texts(
     return [text for _, text in sorted(outputs)]
 
 
-def _training_args(cfg: Config, run_dir: Path, bf16: bool, fp16: bool):
+def _training_args(cfg: Config, run_dir: Path, bf16: bool, fp16: bool, report_to: str):
     from transformers import Seq2SeqTrainingArguments
 
     train, generation = cfg.train, cfg.generation
     strategy = train.get("eval_strategy", "epoch")
-    report_to = train.get("report_to", "none")
     return Seq2SeqTrainingArguments(
         output_dir=str(run_dir / "checkpoints"),
         overwrite_output_dir=True,
@@ -253,17 +252,22 @@ def train_text(cfg: Config, run_test: bool = True) -> dict:
     if patience:
         callbacks.append(EarlyStoppingCallback(early_stopping_patience=patience))
 
-    tracker = None
-    if cfg.get("logging", {}).get("mlflow", {}).get("enabled"):
-        from .tracking import MLflowTracker
+    mlflow_cfg = cfg.get("logging", {}).get("mlflow", {})
+    report_to = cfg.train.get("report_to", "none")
+    mlflow_on = False
+    if mlflow_cfg.get("enabled"):
+        try:
+            from .tracking import GitCommitCallback, configure_mlflow
 
-        tracker = MLflowTracker(cfg, run_dir)
-        tracker.start(model)
-        callbacks.append(tracker.callback())
+            configure_mlflow(mlflow_cfg, run_dir)
+            callbacks.append(GitCommitCallback())
+            report_to, mlflow_on = "mlflow", True
+        except Exception as error:  # noqa: BLE001 - логирование не должно ронять обучение
+            log.warning("MLflow отключён из-за ошибки настройки: %s", error)
 
     trainer = Seq2SeqTrainer(
         model=model,
-        args=_training_args(cfg, run_dir, bf16, fp16),
+        args=_training_args(cfg, run_dir, bf16, fp16, report_to),
         train_dataset=train_ds,
         eval_dataset=valid_ds,
         processing_class=tok,
@@ -294,8 +298,16 @@ def train_text(cfg: Config, run_test: bool = True) -> dict:
 
     if run_test:
         summary["test"] = evaluate_text(cfg, run_dir, split="test", model=trainer.model, tok=tok)
-    if tracker is not None:
-        tracker.finish(run_dir, summary)
+
+    from .tracking import log_artifacts_to_mlflow, save_training_plots
+
+    plots = save_training_plots(
+        trainer.state.log_history, Path("plots") / cfg.run_name, cfg.run_name
+    )
+    summary["plots"] = [str(path) for path in plots]
+    if mlflow_on:
+        log_artifacts_to_mlflow(plots)
+    write_json(summary, run_dir / "train_summary.json")
     return summary
 
 
