@@ -1,31 +1,59 @@
-/data/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uv-cache/
+.pre-commit-cache/
+.coverage
+htmlcov/
+
+# Environment files / secrets
+.env
+
+# OS files
+.DS_Store
+
+# --- Проектные данные и артефакты (в git не хранятся, управляются через DVC) ---
+# Каталог data/ версионируется через DVC (см. data/*.dvc), поэтому целиком не
+# игнорируется; сырые и временные подкаталоги в git не нужны.
+/data/raw/
+/data/smoke/
+/weights/
 /hf_cache/
+hf_cache/
 /legacy/
 /output/
 /tmp/
-/.uv-cache/
-/.pre-commit-cache/
-/runs/smoke_*/
+
+# Локальное DVC-хранилище (push/pull внутри команды)
+/.dvc-storage/
+
+# Выводы обучения: веса, чекпоинты и логи не коммитим; метрики/предсказания тоже
+/runs/*/model
 /runs/*/checkpoints/
 /runs/*/logs/
-/runs/new_data/evaluation_report.docx
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-build/
-dist/
-.eggs/
-.pytest_cache/
-.coverage
-htmlcov/
-.mypy_cache/
-.env
-.DS_Store
-IMPLEMENTATION_PLAN.md
-/weights/
-/runs/*/model
-/docs
-hf_cache/
-*.pyc
+/runs/smoke_*/
+/runs/**/*.tsv
+/runs/**/*.json
+
+# Графики smoke-прогонов не коммитим
+/plots/smoke_*/
+/mlruns/
+/mlflow.db
+/mlartifacts/

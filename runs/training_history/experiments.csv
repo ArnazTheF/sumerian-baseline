@@ -1,6 +1,0 @@
-stage,train_pairs,evaluation,evaluation_pairs,bleu_before,bleu_after,chrf_before,chrf_after,note
-LoRA pilot,2019,validation,128,10.49,10.44,25.51,25.19,Пилот; другая выборка
-LoRA source holdout,67580,test,375,9.63,8.88,28.08,25.68,Прежний корпус и декодер; не сравнивать с текущим test
-Full finetuning with features,67575,validation,128,9.8,6.33,25.25,22.12,Контекст и маркеры имён/чисел/детерминативов; повторное сэмплирование; дефекты пар
-Cuneiform early 15 epochs,5415,test beam4,392,9.43,8.72,32.4,32.35,Выбран epoch14; 17 входов обрезались; дефекты пар; отдельный протокол
-ByT5-base,5415,validation,512,,0.04,,4.0,3 полные эпохи; остановлен на 3.57 для исправления корпуса; test не запускался

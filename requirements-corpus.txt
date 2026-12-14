@@ -1,2 +1,0 @@
-# Compatibility entry point for corpus collection.
--e .[corpus]
